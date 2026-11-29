@@ -14,7 +14,8 @@ map_page = st.Page("pages/interactive_map.py", title="Interactive Map", icon=":m
 plots = st.Page("pages/reservoir_plots.py", title="Reservoir Plots", icon=":material/monitoring:")
 analysis = st.Page("pages/reservoir_analysis.py", title="Reservoir Analysis", icon=":material/water_drop:")
 weather = st.Page("pages/weather_analysis.py", title="Weather Analysis", icon=":material/partly_cloudy_day:")
+correlations = st.Page("pages/weather_correlations.py", title="Weather Correlations", icon=":material/query_stats:")
 flows = st.Page("pages/electricity_transfers.py", title="Cross-border Electricity Transfers", icon=":material/electric_bolt:")
 about = st.Page("pages/about.py", title="About", icon=":material/info:")
 
-st.navigation([home, map_page, plots, analysis, weather, flows, about]).run()
+st.navigation([home, map_page, plots, analysis, weather, correlations,flows, about]).run()

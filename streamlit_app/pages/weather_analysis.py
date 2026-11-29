@@ -1,7 +1,6 @@
 """Weather analysis using historical Open-Meteo ERA5 data."""
 
 import streamlit as st
-from pathlib import Path
 import pandas as pd
 import requests
 import matplotlib.pyplot as plt
@@ -10,6 +9,7 @@ from scipy.fft import dct, idct
 from sklearn.neighbors import LocalOutlierFactor
 from datetime import date
 from utils.regions import VASS_NAMES, select_area_type, select_area_number
+from utils.weather import load_locations, load_weather
 
 st.title("Weather Analysis", icon=":material/partly_cloudy_day:")
 st.write(
@@ -19,104 +19,22 @@ st.write(
 
 # Share the selected geographic area with the NVE pages.
 area_type = select_area_type()
-
-# Load the coordinates generated in Assignment 3 notebook
-@st.cache_data
-def load_locations():
-    path = Path(__file__).resolve().parents[2] / "data" / "region_locations.parquet"
-    return pd.read_parquet(path)
-
-
-locations = load_locations()
-
-# Match the selected reservoir area to its sampled weather locations.
 if area_type == "EL":
     area_number = select_area_number([1, 2, 3, 4, 5])
     region = f"NO{area_number}"
-
 elif area_type == "VASS":
     area_number = select_area_number([1, 2, 3])
     region = VASS_NAMES[area_number]
-
 else:
     region = "Norway"
 
-# Select the coordinates belonging to the chosen region.
+# Use the same ERA5 loader as the weather correlation page.
+locations = load_locations()
+
 if region == "Norway":
     region_points = locations[locations["area"].str.startswith("NO")]
 else:
     region_points = locations[locations["area"] == region]
-
-# Download and average historical ERA5 weather for the selected region.
-@st.cache_data
-def load_weather(region, start_date, end_date, n_locations):
-    # Use saved 100-location ERA5 data when available.
-    saved_file = (
-        Path(__file__).resolve().parents[2]
-        / "data"
-        / f"weather_{region}_2024_100locations.parquet"
-    )
-
-    # Reuse saved data only when the settings match exactly.
-    if (
-        start_date == date(2024, 1, 1)
-        and end_date == date(2024, 12, 31)
-        and n_locations == 100
-        and saved_file.exists()
-    ):
-        return pd.read_parquet(saved_file), 100
-
-    # Prevent accidentally requesting excessive amounts of API data.
-    if start_date > end_date:
-        raise ValueError("The start date must be before the end date.")
-
-    days = (end_date - start_date).days + 1
-
-    if days * n_locations > 2000:
-        raise ValueError(
-            "This request is too large. Choose fewer locations "
-            "or a shorter date range."
-        )
-
-    if region == "Norway":
-        # Sample equally from the five electricity regions.
-        points = locations[
-            locations["area"].str.startswith("NO")
-        ].groupby("area").head(n_locations // 5)
-    else:
-        points = locations[locations["area"] == region].head(n_locations)
-
-    params = {
-        "latitude": ",".join(points["latitude"].astype(str)),
-        "longitude": ",".join(points["longitude"].astype(str)),
-        "start_date": start_date.isoformat(),
-        "end_date": end_date.isoformat(),
-        "hourly": "temperature_2m,precipitation",
-        "models": "era5",
-        "timezone": "UTC"
-    }
-
-    response = requests.get(
-        "https://archive-api.open-meteo.com/v1/archive",
-        params=params,
-        timeout=120
-    )
-    response.raise_for_status()
-
-    results = response.json()
-    if isinstance(results, dict):
-        results = [results]
-
-    # Calculate the hourly average across the sampled locations.
-    frames = [pd.DataFrame(result["hourly"]) for result in results]
-    weather = (
-        pd.concat(frames)
-        .groupby("time", as_index=False)[["temperature_2m", "precipitation"]]
-        .mean()
-    )
-    weather["time"] = pd.to_datetime(weather["time"], utc=True)
-
-    return weather, len(points)
 
 
 # Let users explicitly load weather data instead of downloading automatically.

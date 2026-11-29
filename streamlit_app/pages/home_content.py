@@ -76,6 +76,12 @@ with st.container(border=True):
         icon=":material/partly_cloudy_day:"
     )
 
+    st.page_link(
+        "pages/weather_correlations.py",
+        label="Weather & Reservoir Correlations",
+        icon=":material/query_stats:"
+    )
+
     st.caption(
         "Select a region and adjust the analysis parameters "
         "to investigate unusual weather observations."
