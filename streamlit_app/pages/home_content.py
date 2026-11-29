@@ -24,13 +24,8 @@ with left:
 
         st.markdown("**Explore:**")
         st.page_link(
-            "pages/reservoir_table.py",
-            label="Reservoir Data Table",
-            icon=":material/table_chart:"
-        )
-        st.page_link(
             "pages/reservoir_plots.py",
-            label="Reservoir Data Plots",
+            label="Reservoir Plots and Table",
             icon=":material/monitoring:"
         )
         st.page_link(

@@ -9,6 +9,7 @@ import numpy as np
 from scipy.fft import dct, idct
 from sklearn.neighbors import LocalOutlierFactor
 from datetime import date
+from utils.regions import VASS_NAMES, select_area_type, select_area_number
 
 st.title("Weather Analysis", icon=":material/partly_cloudy_day:")
 st.write(
@@ -16,18 +17,8 @@ st.write(
     "using historical ERA5 weather data."
 )
 
-# Reuse the area type selected on the reservoir pages.
-area_options = ["EL", "NO", "VASS"]
-saved_area = st.session_state.get("nve_area_type", "EL")
-
-area_type = st.radio(
-    "Area type",
-    area_options,
-    index=area_options.index(saved_area),
-    horizontal=True
-)
-
-st.session_state["nve_area_type"] = area_type
+# Share the selected geographic area with the NVE pages.
+area_type = select_area_type()
 
 # Load the coordinates generated in Assignment 3 notebook
 @st.cache_data
@@ -40,12 +31,12 @@ locations = load_locations()
 
 # Match the selected reservoir area to its sampled weather locations.
 if area_type == "EL":
-    area_number = st.selectbox("Area number", [1, 2, 3, 4, 5])
+    area_number = select_area_number([1, 2, 3, 4, 5])
     region = f"NO{area_number}"
 
 elif area_type == "VASS":
-    area_number = st.selectbox("Area number", [1, 2, 3])
-    region = {1: "East", 2: "West", 3: "North"}[area_number]
+    area_number = select_area_number([1, 2, 3])
+    region = VASS_NAMES[area_number]
 
 else:
     region = "Norway"

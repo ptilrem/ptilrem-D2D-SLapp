@@ -9,6 +9,9 @@ import pydeck as pdk
 import requests
 import streamlit as st
 
+from utils.dataLoader import DataLoader
+from utils.regions import VASS_NUMBERS
+
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -31,11 +34,6 @@ AREA_COLORS = {
     "NO5": [90, 175, 190, 140],
 }
 
-# Instructor-provided shapefile grouped into three water areas.
-# NVE Magasinstatistikk encodes these as VASS areas 1, 2 and 3.
-WATER_AREA_NUMBERS = {"East": 1, "West": 2, "North": 3}
-
-
 # -----------------------------------------------------------------------------
 # Data loading
 # -----------------------------------------------------------------------------
@@ -44,25 +42,6 @@ def load_geojson(path):
     """Read a prepared GeoJSON boundary file."""
     with open(path, encoding="utf-8") as file:
         return json.load(file)
-
-
-@st.cache_data(ttl=3600)
-def load_reservoir_filling():
-    """Download NVE weekly reservoir filling for EL, VASS and NO areas."""
-    url = (
-        "https://biapi.nve.no/magasinstatistikk/api/"
-        "Magasinstatistikk/HentOffentligData"
-    )
-    response = requests.get(url, timeout=60)
-    response.raise_for_status()
-    data = pd.DataFrame(response.json())
-
-    data = data[data["omrType"].isin(["EL", "VASS", "NO"])].copy()
-    data["date"] = pd.to_datetime(data["dato_Id"])
-    for column in ["omrnr", "fyllingsgrad", "iso_aar", "iso_uke"]:
-        data[column] = pd.to_numeric(data[column])
-
-    return data
 
 
 @st.cache_data
@@ -110,6 +89,15 @@ def load_weekly_weather():
 # -----------------------------------------------------------------------------
 # Colour calculations and legend
 # -----------------------------------------------------------------------------
+def get_area_number(region, area_type, national_number=None):
+    """Match a GeoJSON region label with its NVE area number."""
+    if area_type == "NO":
+        return national_number
+    if area_type == "VASS":
+        return VASS_NUMBERS[region]
+    return int(region.replace("NO", ""))
+
+
 def filling_color(value):
     """Colour a filling fraction between 0 and 1."""
     fraction = max(0, min(1, float(value)))
@@ -181,9 +169,13 @@ st.write(
     "and Norway as a whole (NO), with reservoir filling and historical weather."
 )
 
-price_areas = load_geojson(str(PRICE_GEOJSON_PATH))
-water_areas = load_geojson(str(WATER_GEOJSON_PATH))
-norway_area = load_geojson(str(NORWAY_GEOJSON_PATH))
+try:
+    price_areas = load_geojson(str(PRICE_GEOJSON_PATH))
+    water_areas = load_geojson(str(WATER_GEOJSON_PATH))
+    norway_area = load_geojson(str(NORWAY_GEOJSON_PATH))
+except (OSError, ValueError) as error:
+    st.error(f"Could not load map boundaries: {error}")
+    st.stop()
 
 # Preserve existing electricity-area selection for use on other pages.
 if "map_selected_region" not in st.session_state:
@@ -220,8 +212,8 @@ selection_key = (
 layer_id = "norway-area" if is_country else "water-areas" if is_water else "price-areas"
 
 try:
-    reservoir_data = load_reservoir_filling()
-except (requests.RequestException, ValueError) as error:
+    reservoir_data = DataLoader().load()
+except (requests.RequestException, ValueError, KeyError, TypeError) as error:
     st.error(f"Could not load reservoir statistics: {error}")
     st.stop()
 
@@ -234,12 +226,16 @@ color_options = (
 color_mode = st.radio("Colour areas by", color_options, horizontal=True)
 
 # Keep EL, VASS and NO measurements separate before choosing a date.
-area_data = reservoir_data[reservoir_data["omrType"] == area_type]
+area_data = reservoir_data[reservoir_data["area_type"] == area_type]
 weekly_weather = pd.DataFrame()
 date_source = area_data
 
 if color_mode in WEATHER_MODES:
-    weekly_weather = load_weekly_weather()
+    try:
+        weekly_weather = load_weekly_weather()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        st.error(f"Could not load saved weather data: {error}")
+        st.stop()
     if weekly_weather.empty:
         st.warning("No saved weather data is available.")
         st.stop()
@@ -252,30 +248,54 @@ if color_mode in WEATHER_MODES:
     )
     date_source = area_data.merge(
         weather_weeks,
-        left_on=["iso_aar", "iso_uke"],
-        right_on=["iso_year", "iso_week"],
+        on=["iso_year", "iso_week"],
         how="inner",
     )
 
-available_dates = sorted(date_source["date"].dropna().unique(), reverse=True)
-if len(available_dates) == 0:
+available_dates = sorted(
+    (pd.Timestamp(date) for date in date_source["date_id"].dropna().unique()),
+    reverse=True,
+)
+if not available_dates:
     st.warning(f"No available {area_type} reporting weeks found.")
     st.stop()
 
+# The reporting week only controls this map; other pages use their own time ranges.
 selected_date = st.selectbox(
     "Reservoir reporting week",
     options=available_dates,
-    format_func=lambda date: pd.Timestamp(date).strftime("%d %B %Y"),
+    format_func=lambda date: date.strftime("%d %B %Y"),
 )
 
-weekly_data = area_data[area_data["date"] == selected_date]
-filling_by_area = weekly_data.set_index("omrnr")["fyllingsgrad"].to_dict()
+weekly_data = area_data[area_data["date_id"] == selected_date]
+filling_by_area = weekly_data.set_index("area_number")["fill_percentage"].to_dict()
+national_number = int(weekly_data["area_number"].iloc[0]) if is_country else None
+
+# Highlight a region selected on another page when the map shows its area type.
+if st.session_state.get("nve_area_type") == area_type:
+    saved_number = st.session_state.get("nve_area_number")
+    if saved_number is not None:
+        for feature in map_areas["features"]:
+            region = feature["properties"][region_field]
+            if get_area_number(region, area_type, national_number) == saved_number:
+                st.session_state[selection_key] = region
+                break
+
+# Restore the corresponding NVE selection when returning to a boundary type.
+if boundary_mode != st.session_state.get("map_active_boundary"):
+    st.session_state["map_active_boundary"] = boundary_mode
+    saved_region = st.session_state[selection_key]
+    if saved_region is not None:
+        st.session_state["nve_area_type"] = area_type
+        st.session_state["nve_area_number"] = get_area_number(
+            saved_region, area_type, national_number
+        )
 
 weather_by_area = {}
 weather_min = weather_max = None
 if color_mode in WEATHER_MODES:
-    selected_iso_year = int(weekly_data["iso_aar"].iloc[0])
-    selected_iso_week = int(weekly_data["iso_uke"].iloc[0])
+    selected_iso_year = int(weekly_data["iso_year"].iloc[0])
+    selected_iso_week = int(weekly_data["iso_week"].iloc[0])
     property_column = (
         "temperature_c" if color_mode == "Temperature" else "precipitation_mm"
     )
@@ -300,24 +320,16 @@ if color_mode in WEATHER_MODES:
 colored_areas = copy.deepcopy(map_areas)
 for feature in colored_areas["features"]:
     region = feature["properties"][region_field]
-    if is_country:
-        # NVE publishes one national NO series. Read its area number from
-        # the API rather than guessing whether it is 0 or 1.
-        filling = next(iter(filling_by_area.values()), None)
-    else:
-        area_number = (
-            WATER_AREA_NUMBERS[region] if is_water
-            else int(region.replace("NO", ""))
-        )
-        filling = filling_by_area.get(area_number)
+    area_number = get_area_number(region, area_type, national_number)
+    filling = filling_by_area.get(area_number)
 
     if color_mode == "Electricity price area":
         fill_color = AREA_COLORS[region]
         value_label = region
     elif color_mode == "Reservoir filling":
         if filling is not None and pd.notna(filling):
-            fill_color = filling_color(filling)
-            value_label = f"{filling:.1%}"
+            fill_color = filling_color(filling / 100)
+            value_label = f"{filling:.1f}%"
         else:
             fill_color = MISSING_COLOR
             value_label = "No data"
@@ -398,11 +410,7 @@ if selected_indices:
 
     # The non-widget keys below are shared by all NVE pages. Clicking the
     # map updates both the area type radio and the area number selector.
-    selected_area_number = (
-        int(weekly_data["omrnr"].iloc[0]) if is_country else
-        WATER_AREA_NUMBERS[region] if is_water else
-        int(region.replace("NO", ""))
-    )
+    selected_area_number = get_area_number(region, area_type, national_number)
     if (
         region != st.session_state[selection_key]
         or st.session_state.get("nve_area_type") != area_type

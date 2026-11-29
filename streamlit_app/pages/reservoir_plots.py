@@ -1,66 +1,92 @@
-"""NVE plots grouped by area type and area number."""
-# Import necessary libraries
+"""Interactive NVE reservoir plots and first-month trend table."""
+
+import pandas as pd
 import plotly.express as px
 import streamlit as st
-from utils.dataLoader import DataLoader
 
-st.title("Reservoir Data Plots", icon=":material/monitoring:")
+from utils.dataLoader import DataLoader
+from utils.regions import select_area_type
+
+
+st.title("Reservoir Plots", icon=":material/monitoring:")
 loader = DataLoader()
 
 try:
     df = loader.load()
-except Exception as exc:
-    st.error(f"Could not load NVE data: {exc}")
+except Exception as error:
+    st.error(f"Could not load NVE data: {error}")
     st.stop()
 
-
-# Remember the selected area type across reservoir pages.
-area_options = ["EL", "NO", "VASS"]
-saved_area = st.session_state.get("nve_area_type", "EL")
-
-area_type = st.radio(
-    "Area type",
-    area_options,
-    index=area_options.index(saved_area),
-    horizontal=True
-)
-
-st.session_state["nve_area_type"] = area_type
-
+area_type = select_area_type()
 df = df[df["area_type"] == area_type].copy()
 if df.empty:
     st.info("No data for this area type.")
     st.stop()
 
-# Choose which months from NVE's response to display on both reservoir pages.
+# The month interval applies to both the plots and the trend table.
 df["year_month"] = df["date_id"].dt.strftime("%Y-%m")
-months = sorted(df["year_month"].unique().tolist())
+months = sorted(df["year_month"].dropna().unique().tolist())
+if not months:
+    st.info("No reporting months are available.")
+    st.stop()
+
 previous = st.session_state.get("nve_month_range", (months[0], months[0]))
-if previous[0] not in months or previous[1] not in months:
+if (
+    not isinstance(previous, (tuple, list))
+    or len(previous) != 2
+    or any(month not in months for month in previous)
+):
     previous = (months[0], months[0])
-month_range = st.select_slider(
-    "Select month interval", options=months, value=previous
-)
+month_range = st.select_slider("Select month interval", options=months, value=previous)
 st.session_state["nve_month_range"] = month_range
-st.caption("The API provides the full history; the slider selects which records are shown.")
+st.caption("The NVE API provides the full history; this slider filters the displayed data.")
 
 columns = loader.get_measurement_columns()
 measurement = st.selectbox(
-    "Measurement", ["All measurements"] + columns,
-    format_func=lambda x: x.replace("_", " ").title(),
+    "Measurement",
+    ["All measurements"] + columns,
+    format_func=lambda value: value.replace("_", " ").title(),
 )
+plot_columns = columns if measurement == "All measurements" else [measurement]
 selected = df[df["year_month"].between(*month_range)].copy()
 if selected.empty:
     st.info("No measurements for the selected interval.")
     st.stop()
 
-# Every individual area number gets its own line.
-selected["Area"] = area_type + " " + selected["area_number"].astype(int).astype(str)
-plot_columns = columns if measurement == "All measurements" else [measurement]
-for column in plot_columns:
-    figure = px.line(
-        selected, x="date_id", y=column, color="Area",
-        title=column.replace("_", " ").title(),
-        labels={"date_id": "Date", column: column.replace("_", " ").title()},
+plots_tab, table_tab = st.tabs(["Interactive plots", "First-month trends"])
+
+with plots_tab:
+    # Plot one line per area number, including all areas in the selected type.
+    selected["Area"] = area_type + " " + selected["area_number"].astype(int).astype(str)
+    for column in plot_columns:
+        label = column.replace("_", " ").title()
+        figure = px.line(
+            selected,
+            x="date_id", y=column, color="Area",
+            title=label,
+            labels={"date_id": "Date", column: label},
+        )
+        st.plotly_chart(figure, use_container_width=True)
+
+with table_tab:
+    # Each trend is the weekly observations from the first selected month.
+    first_month = selected["year_month"].min()
+    first_month_data = selected[selected["year_month"] == first_month]
+    st.caption(f"Weekly measurements during {first_month}.")
+
+    rows = []
+    for area_number, area_rows in first_month_data.groupby("area_number"):
+        area_rows = area_rows.sort_values("date_id")
+        for column in plot_columns:
+            rows.append({
+                "Area number": int(area_number),
+                "Measurement": column.replace("_", " ").title(),
+                "Trend": area_rows[column].dropna().tolist(),
+            })
+
+    st.dataframe(
+        pd.DataFrame(rows),
+        column_config={"Trend": st.column_config.LineChartColumn("Trend")},
+        hide_index=True,
+        use_container_width=True,
     )
-    st.plotly_chart(figure, use_container_width=True)

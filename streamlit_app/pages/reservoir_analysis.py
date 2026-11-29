@@ -2,6 +2,7 @@
 
 import streamlit as st
 from utils.dataLoader import DataLoader
+from utils.regions import select_area_type, select_area_number
 import matplotlib.pyplot as plt
 from statsmodels.tsa.seasonal import STL
 import pandas as pd
@@ -12,24 +13,14 @@ st.title("Reservoir Analysis", icon=":material/water_drop:")
 # Reuse the NVE data loader from the existing reservoir pages.
 df = DataLoader().load()
 
-# Share the selected area type with the other reservoir pages.
-area_options = ["EL", "NO", "VASS"]
-saved_area = st.session_state.get("nve_area_type", "EL")
-
-area_type = st.radio(
-    "Area type",
-    area_options,
-    index=area_options.index(saved_area),
-    horizontal=True
-)
-
-st.session_state["nve_area_type"] = area_type
+# Share the region with the map and other NVE pages.
+area_type = select_area_type()
 
 # Select an area number within the chosen area type.
 df = df[df["area_type"] == area_type].copy()
 
 area_numbers = sorted(df["area_number"].astype(int).unique())
-area_number = st.selectbox("Area number", area_numbers)
+area_number = select_area_number(area_numbers)
 
 df = df[df["area_number"] == area_number].copy()
 
