@@ -177,26 +177,34 @@ except (OSError, ValueError) as error:
     st.error(f"Could not load map boundaries: {error}")
     st.stop()
 
-# Preserve existing electricity-area selection for use on other pages.
-if "map_selected_region" not in st.session_state:
-    st.session_state["map_selected_region"] = None
-if "map_selected_water_area" not in st.session_state:
-    st.session_state["map_selected_water_area"] = None
-if "map_selected_country" not in st.session_state:
-    st.session_state["map_selected_country"] = None
+# Keep one shared area selection, while remembering previous selections in each map mode.
+for key in ("map_selected_region", "map_selected_water_area", "map_selected_country"):
+    st.session_state.setdefault(key, None)
 
-boundary_options = ["Electricity price areas", "Water areas", "Norway"]
-previous_boundary = st.session_state.get(
-    "map_boundary_mode", "Electricity price areas"
+boundary_by_type = {
+    "EL": "Electricity price areas",
+    "VASS": "Water areas",
+    "NO": "Norway",
+}
+boundary_options = list(boundary_by_type.values())
+shared_area = (
+    st.session_state.get("nve_area_type"),
+    st.session_state.get("nve_area_number"),
+)
+
+# Selections made on other pages take precedence when returning to the map.
+external_selection = shared_area != st.session_state.get("map_last_shared_area")
+if external_selection and shared_area[0] in boundary_by_type:
+    st.session_state["map_boundary_mode"] = boundary_by_type[shared_area[0]]
+    st.session_state["map_boundary_radio"] = st.session_state["map_boundary_mode"]
+
+st.session_state.setdefault(
+    "map_boundary_radio",
+    st.session_state.get("map_boundary_mode", "Electricity price areas"),
 )
 boundary_mode = st.radio(
-    "Geographic areas",
-    boundary_options,
-    index=(boundary_options.index(previous_boundary)
-           if previous_boundary in boundary_options else 0),
-    horizontal=True,
+    "Geographic areas", boundary_options, horizontal=True, key="map_boundary_radio"
 )
-# Store this outside the radio's widget state so it survives page changes.
 st.session_state["map_boundary_mode"] = boundary_mode
 is_water = boundary_mode == "Water areas"
 is_country = boundary_mode == "Norway"
@@ -271,25 +279,37 @@ weekly_data = area_data[area_data["date_id"] == selected_date]
 filling_by_area = weekly_data.set_index("area_number")["fill_percentage"].to_dict()
 national_number = int(weekly_data["area_number"].iloc[0]) if is_country else None
 
-# Highlight a region selected on another page when the map shows its area type.
-if st.session_state.get("nve_area_type") == area_type:
-    saved_number = st.session_state.get("nve_area_number")
-    if saved_number is not None:
-        for feature in map_areas["features"]:
-            region = feature["properties"][region_field]
-            if get_area_number(region, area_type, national_number) == saved_number:
-                st.session_state[selection_key] = region
-                break
+# Match external area selections to their polygons, including the national area.
+if external_selection and shared_area[0] == area_type:
+    selected = next(
+        (
+            feature["properties"][region_field]
+            for feature in map_areas["features"]
+            if (shared_area[1] is None and area_type == "NO")
+            or get_area_number(
+                feature["properties"][region_field], area_type, national_number
+            ) == shared_area[1]
+        ),
+        None,
+    )
+    st.session_state[selection_key] = selected
 
-# Restore the corresponding NVE selection when returning to a boundary type.
-if boundary_mode != st.session_state.get("map_active_boundary"):
-    st.session_state["map_active_boundary"] = boundary_mode
+# Manual boundary changes restore the last selection for that type, if available.
+boundary_changed = boundary_mode != st.session_state.get("map_active_boundary")
+if boundary_changed and not external_selection:
     saved_region = st.session_state[selection_key]
-    if saved_region is not None:
-        st.session_state["nve_area_type"] = area_type
-        st.session_state["nve_area_number"] = get_area_number(
-            saved_region, area_type, national_number
-        )
+    st.session_state["nve_area_type"] = area_type
+    st.session_state["nve_area_number"] = (
+        get_area_number(saved_region, area_type, national_number)
+        if saved_region is not None else None
+    )
+st.session_state["map_active_boundary"] = boundary_mode
+
+# A new chart key prevents an old Pydeck click from overwriting an external selection.
+if external_selection or boundary_changed:
+    st.session_state["map_chart_revision"] = (
+        st.session_state.get("map_chart_revision", 0) + 1
+    )
 
 weather_by_area = {}
 weather_min = weather_max = None
@@ -400,8 +420,7 @@ event = st.pydeck_chart(
     use_container_width=True,
     on_select="rerun",
     selection_mode="single-object",
-    key=("norway_map" if is_country else
-         "water_area_map" if is_water else "price_area_map"),
+    key=f"{layer_id}-{st.session_state.get('map_chart_revision', 0)}",
 )
 selected_indices = event.selection.indices.get(layer_id, [])
 if selected_indices:
@@ -419,6 +438,7 @@ if selected_indices:
         st.session_state[selection_key] = region
         st.session_state["nve_area_type"] = area_type
         st.session_state["nve_area_number"] = selected_area_number
+        st.session_state["map_last_shared_area"] = (area_type, selected_area_number)
         st.rerun()
 
 if st.session_state[selection_key]:
@@ -426,6 +446,12 @@ if st.session_state[selection_key]:
     st.success(f"Selected {label}: {st.session_state[selection_key]}")
 else:
     st.info("Click an area on the map to select it.")
+
+# Remember what the map last wrote, so a change on another page is detectable.
+st.session_state["map_last_shared_area"] = (
+    st.session_state.get("nve_area_type"),
+    st.session_state.get("nve_area_number"),
+)
 
 show_color_legend(color_mode, weather_min, weather_max)
 
