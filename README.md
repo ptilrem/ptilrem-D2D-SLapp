@@ -1,80 +1,100 @@
-# ptilrem-D2D-SLapp
+# Norwegian Electricity Dashboard
 
-- Version: 3.0
-- Author: ptilrem
+**IND320 · Data to Decision · NMBU — Assignment 4**  
+**Author:** ptilrem · **Version:** 4.0
 
-# Assignment Dashboard
+[Live Streamlit dashboard](https://ptilrem-d2d-slapp.streamlit.app/) · [GitHub repository](https://github.com/ptilrem/ptilrem-D2D-SLapp)
 
-**IND320 · Assignment 3** | [Live Streamlit app](https://ptilrem-d2d-slapp.streamlit.app/) | [GitHub repository](https://github.com/ptilrem/ptilrem-D2D-SLapp)
+An interactive Streamlit dashboard for exploring Norwegian hydropower reservoirs, historical weather and cross-border electricity transfers, and forecasting reservoir filling. The project was developed across four IND320 assignments.
 
-A Streamlit dashboard for exploring Norwegian hydropower reservoirs, cross-border electricity transfers, and historical weather data.
+## Dashboard pages
 
-This project was developed for IND320 (Data to Decision) at NMBU. It is built incrementally across four assignments, with each part extending the same Python notebooks and Streamlit application.
+The sidebar follows an **Explore → Analyse → Predict** workflow, with Home and About pages for orientation and documentation.
 
-## Features
+| Section | Page | What it does |
+| --- | --- | --- |
+| Explore | **Interactive Map** | View EL, VASS and national boundaries, coloured by reservoir filling or available weather measurements. Click an area to select it. |
+| Explore | **Reservoir Plots & Table** | Plot NVE reservoir measurements by area and month, and view first-month trends using Streamlit's `LineChartColumn`. |
+| Explore | **Electricity Transfers** | Explore annual inbound/outbound energy and selected months of cross-border flows from MongoDB. |
+| Analyse | **Reservoir Analysis** | Interactive STL decomposition and spectrogram with adjustable parameters. |
+| Analyse | **Weather Analysis** | DCT/SPC outlier detection and Local Outlier Factor (LOF), with selectable temperature or precipitation. |
+| Analyse | **Weather Correlations** | Rolling Pearson correlations between reservoir measurements and historical weather, with adjustable window and lag. |
+| Predict | **Reservoir Forecasting** | Monthly River SNARIMAX forecasting with selectable history, horizon, model parameters and optional external variables. |
 
-- **Reservoir Table:** Explore weekly Norwegian hydropower reservoir statistics from NVE.
-- **Reservoir Plots:** Visualize reservoir measurements across selected dates and areas.
-- **Electricity Transfers:** Examine cross-border import and export data using interactive charts. The data is read from MongoDB Atlas; the project has also used clearly identified synthetic demonstration records where ENTSO-E access was unavailable.
-- **Reservoir Analysis:** Explore seasonal patterns with **STL decomposition** and changing frequencies with a **spectrogram**.
-- **Weather Analysis:** Analyze historical precipitation with **DCT-based filtering and statistical process control (SPC)**, and detect unusual temperatures using **Local Outlier Factor (LOF)**.
+Where applicable, the pages share the selected NVE area (**EL**, **VASS** or **NO**) through Streamlit session state. **Time controls remain local to each page**, since the data have different temporal resolutions.
 
-The app supports NVE area selections for electricity areas (**EL**), nationwide (**NO**) and watershed groupings (**VASS**) where applicable, along with adjustable parameters for the analyses.
+## Data sources
 
-## Project development
+- **NVE Magasinstatistikk:** Weekly reservoir filling, capacity and energy measurements, downloaded directly from the [NVE API](https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/).
+- **NVE Atlas:** Geographic shapefiles prepared as GeoJSON for the map and used to generate regional weather-sampling points. The original sampling generated 1,000 locations per region across eight regions.
+- **Open-Meteo ERA5:** Historical hourly temperature and precipitation from the [archive API](https://open-meteo.com/en/docs/historical-weather-api). Saved 2024 samples of 100 locations are reused where available; other requests use smaller location samples to respect API limits.
+- **ENTSO-E:** Cross-border electricity data prepared in the notebooks with Spark and Cassandra and made available to Streamlit through MongoDB Atlas. Some earlier notebook runs used **explicitly labelled synthetic demonstration records** when real ENTSO-E observations were unavailable; verify the deployed collection's provenance before interpreting its results as observed flows.
+- **Norges Bank:** Historical [EUR/NOK and USD/NOK rates](https://data.norges-bank.no/) aggregated to monthly values for optional forecasting inputs.
+
+**Interpretation notes:** Weather values are averages from sampled locations, not complete observations of an entire area. Correlations indicate association, not causation. Forecasts use monthly averages of weekly reservoir measurements; when external variables are selected, future values are held at their latest observed level rather than separately forecast. The forecast page also shows a previous-year seasonal baseline for comparison.
+
+## How the project developed
 
 | Assignment | Main additions |
 | --- | --- |
-| **1** | Initial reservoir dataset exploration, plots and Streamlit dashboard, using locally stored NVE data. |
-| **2** | Direct NVE API integration and cross-border electricity-transfer processing using Spark, Cassandra and MongoDB Atlas. |
-| **3** | Geographic sampling, historical ERA5 weather, DCT/SPC and LOF anomaly detection, STL decomposition, spectrograms and two additional Streamlit analysis pages. |
-
-## Data sources and methodology
-
-**NVE reservoir statistics:** Weekly filling measurements are retrieved from the [NVE Magasinstatistikk API](https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/).
-
-**NVE Atlas geographic data:** Electricity price-area polygons (NO1–NO5) and regional polygons are used to generate **1,000 random coordinates per area**. The northern polygons (RM and RN) and eastern polygons (RØ and RS) are combined, producing **8,000 sampled coordinates across eight areas**. These coordinates are stored in Parquet format for reuse.
-
-**Open-Meteo ERA5:** Historical hourly temperature and precipitation are retrieved from the [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api). For the 2024 analysis, **100 sampled locations each for NO1, NO2 and NO3** were downloaded in batches, averaged by hour and saved locally. Other area selections can use smaller live API requests. Open-Meteo usage limits can affect these requests.
-
-**Analysis resolution:** The submitted Part 3 weather analyses use daily precipitation totals and daily mean temperatures derived from the hourly ERA5 observations. Updating SPC and LOF to operate directly on hourly observations is a planned improvement following TA feedback.
-
-**Electricity transfers:** The cross-border data workflow uses the [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), Apache Spark, Cassandra and MongoDB Atlas. Where actual ENTSO-E measurements were unavailable, the project used labeled demonstration data rather than presenting it as real measurements.
+| **1 — Dashboard basics** | Local reservoir CSV, plots, LineChartColumn table, initial Streamlit application. |
+| **2 — Data sources** | Direct NVE API, ENTSO-E workflow, Spark, Cassandra, MongoDB, adjustable area and time selectors. |
+| **3 — Data quality** | NVE Atlas sampling, ERA5 weather data, DCT/SPC, LOF, STL decomposition and spectrogram. |
+| **4 — Interactive analysis** | GeoJSON map, shared geographic selection, weather correlations, Norges Bank data, River SNARIMAX forecasting, Plotly visualisations and reorganised navigation. |
 
 ## Project structure
 
-```
-├── data/                       # Geographic files and cached Parquet datasets
+```text
+├── data/
+│   ├── geojson/                     # Prepared boundaries for the interactive map
+│   └── *.parquet                    # Sampled locations and saved weather observations
 ├── notebook/
 │   ├── assignment1.ipynb
 │   ├── assignment2.ipynb
-│   └── assignment3.ipynb
+│   ├── assignment3.ipynb
+│   └── assignment4.ipynb
 ├── streamlit_app/
-│   ├── Home.py                 # Navigation and page configuration
-│   ├── pages/                  # Home, data views and analysis pages
+│   ├── Home.py                      # Page registration and grouped navigation
+│   ├── pages/                      # Dashboard pages
 │   ├── utils/
-│   │   └── dataLoader.py      # Shared NVE data loading and preparation
+│   │   ├── dataLoader.py           # NVE API access and data preparation
+│   │   ├── regions.py              # Shared area selections and mappings
+│   │   ├── weather.py              # ERA5 loading and weekly/monthly aggregation
+│   │   ├── external_data.py        # Norges Bank and MongoDB data access
+│   │   └── forecasting.py          # River forecasting model
 │   └── .streamlit/
-│       └── config.toml         # App theme settings
+│       └── config.toml             # Dashboard theme
 ├── requirements.txt
 └── README.md
 ```
 
-## Run the app locally
+The geographic files, Parquet datasets and notebook assets need to be present at the paths referenced by the application or notebook.
+
+## Run locally
 
 ```bash
 git clone https://github.com/ptilrem/ptilrem-D2D-SLapp.git
 cd ptilrem-D2D-SLapp
 python -m venv venv
-venv\Scripts\activate        # Windows
+# Windows: venv\Scripts\activate
+# macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 streamlit run streamlit_app/Home.py
 ```
-Some features require network access to public APIs. The electricity-transfer page also requires valid MongoDB connection credentials in Streamlit secrets; credentials must not be committed to the repository.
 
-## Branches
+The app needs internet access for the public APIs. The electricity-transfer page and optional ENTSO-E forecasting input require a MongoDB connection string in Streamlit secrets:
 
-- `main` — the submitted version under review.
-- `dev` — ongoing improvements, merged into main after review.
+```toml
+# streamlit_app/.streamlit/secrets.toml (local only; do not commit)
+MONGODB_URI = "your-mongodb-connection-string"
+```
 
-Each branch has its own deployed Streamlit app, so ongoing work never affects the version under review. Once an assignment is approved, `dev` is merged into `main`.
+Set the same secret in Streamlit Community Cloud for the deployed app. Never commit credentials, tokens or local `secrets.toml` files to GitHub.
+
+## Performance and user feedback
+
+NVE and public-API downloads are cached with time-to-live limits, while prepared local GeoJSON and sampled-location data are cached for reuse. MongoDB results are cached for ten minutes. Repeated model fits and selected analysis calculations reuse cached results when their inputs have not changed. Expensive data loading and forecasting actions show loading indicators; missing data or failed connections produce user-facing messages.
+
+## Development branches
+
+Development changes are made on a temporary branch (such as `dev`) while the current submission is under peer review. Changes are merged into `main` after the review and teacher feedback, following the assignment instructions.

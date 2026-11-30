@@ -1,14 +1,13 @@
 """Optional monthly exchange-rate and electricity-transfer inputs."""
 
 from io import StringIO
-
 import pandas as pd
 import requests
 import streamlit as st
 from pymongo import MongoClient
 
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=3600, show_spinner=False)
 def monthly_exchange_rates(start_date, end_date):
     """Download EUR/NOK and USD/NOK and average trading-day rates by month."""
     frames = []
@@ -32,7 +31,7 @@ def monthly_exchange_rates(start_date, end_date):
     return pd.concat(frames, axis=1)
 
 
-@st.cache_data(ttl=600)
+@st.cache_data(ttl=600, show_spinner=False)
 def load_daily_flows(uri):
     """Load prepared daily ENTSO-E electricity transfers from MongoDB."""
     with MongoClient(uri, serverSelectionTimeoutMS=10000) as client:

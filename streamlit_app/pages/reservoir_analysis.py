@@ -12,6 +12,24 @@ from utils.dataLoader import DataLoader
 from utils.regions import select_area_number, select_area_type
 
 
+@st.cache_data(show_spinner="Calculating STL decomposition...", max_entries=40)
+def calculate_stl(filling, seasonal, trend, robust):
+    """Fit the seasonal decomposition for one reservoir series and settings."""
+    result = STL(
+        filling, period=52, seasonal=seasonal, trend=trend, robust=robust
+    ).fit()
+    return [result.observed, result.trend, result.seasonal, result.resid]
+
+
+@st.cache_data(show_spinner="Calculating reservoir spectrogram...", max_entries=40)
+def calculate_spectrogram(filling, window_length, overlap):
+    """Calculate frequency and spectral-power arrays for the selected window."""
+    return spectrogram(
+        filling.to_numpy(), fs=1, nperseg=window_length,
+        noverlap=overlap, detrend="linear", scaling="spectrum",
+    )
+
+
 st.title("Reservoir Analysis", icon=":material/water_drop:")
 
 try:
@@ -50,16 +68,14 @@ with stl_tab:
     trend = st.slider("Trend smoother", 55, 155, 101, step=2)
     robust = st.checkbox("Robust fitting", value=True)
 
-    result = STL(
-        filling, period=52, seasonal=seasonal, trend=trend, robust=robust
-    ).fit()
+    components = calculate_stl(filling, seasonal, trend, robust)
 
     figure = make_subplots(
         rows=4, cols=1, shared_xaxes=True, vertical_spacing=0.055,
         subplot_titles=["Observed", "Trend", "Seasonal", "Residual"],
     )
     for row, series in enumerate(
-        [result.observed, result.trend, result.seasonal, result.resid], start=1
+        components, start=1
     ):
         figure.add_trace(go.Scatter(
             x=filling.index, y=series, mode="lines", showlegend=False,
@@ -86,9 +102,8 @@ with spectrogram_tab:
         "Window overlap (weeks)", 0, window_length - 1, window_length // 2
     )
 
-    frequencies, times, power = spectrogram(
-        filling.to_numpy(), fs=1, nperseg=window_length,
-        noverlap=overlap, detrend="linear", scaling="spectrum",
+    frequencies, times, power = calculate_spectrogram(
+        filling, window_length, overlap
     )
     dates = filling.index[0] + pd.to_timedelta(times * 7, unit="D")
     cycles_per_year = frequencies * 52

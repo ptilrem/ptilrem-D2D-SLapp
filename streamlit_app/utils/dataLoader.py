@@ -32,7 +32,7 @@ class DataLoader:
         "change_fill_percentage",
     ]
 
-    @st.cache_data(ttl=3600)
+    @st.cache_data(ttl=3600, show_spinner="Loading NVE reservoir statistics...")
     def load(_self) -> pd.DataFrame:
         """Download NVE data, rename columns, parse dates, and sort observations."""
         response = requests.get(DataLoader.api_url, timeout=90)

@@ -2,7 +2,6 @@
 
 from datetime import date
 from pathlib import Path
-
 import pandas as pd
 import requests
 import streamlit as st
@@ -11,13 +10,13 @@ import streamlit as st
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
-@st.cache_data
+@st.cache_data(show_spinner="Loading sampled weather locations...")
 def load_locations():
     """Load the geographic sample points generated in Assignment 3."""
     return pd.read_parquet(DATA_DIR / "region_locations.parquet")
 
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_weather(region, start_date, end_date, n_locations):
     """Return hourly ERA5 measurements averaged across sampled locations."""
     if start_date > end_date:
@@ -131,7 +130,7 @@ def monthly_weather(weather):
     )
 
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=3600, show_spinner=False)
 def monthly_forecast_weather(region, first_month, last_month):
     """Fetch the last 24 monthly observations in cacheable one-year API chunks."""
     first_month = pd.Timestamp(first_month)

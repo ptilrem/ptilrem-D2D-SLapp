@@ -32,6 +32,16 @@ def prepare_hourly_weather(weather):
     )
 
 
+@st.cache_data(show_spinner="Detecting weather anomalies...", max_entries=40)
+def detect_lof_anomalies(values, fraction):
+    """Return a LOF anomaly mask for an hourly weather series."""
+    model = LocalOutlierFactor(
+        n_neighbors=min(20, len(values) - 1),
+        contamination=fraction,
+    )
+    return model.fit_predict(values.to_frame()) == -1
+
+
 st.title("Weather Analysis", icon=":material/partly_cloudy_day:")
 st.write(
     "Investigate unusual temperature and precipitation measurements "
@@ -83,9 +93,10 @@ if load_clicked:
             weather, actual_locations = load_weather(
                 region, start_date, end_date, n_locations
             )
+            hourly_weather = prepare_hourly_weather(weather)
         st.session_state["weather_result"] = {
             "region": region,
-            "weather": weather,
+            "hourly_weather": hourly_weather,
             "n_locations": actual_locations,
             "start_date": start_date,
             "end_date": end_date,
@@ -106,7 +117,7 @@ st.caption(
     f"of {len(region_points):,} sampled locations."
 )
 
-hourly_weather = prepare_hourly_weather(result["weather"])
+hourly_weather = result["hourly_weather"]
 spc_tab, lof_tab = st.tabs(["DCT / SPC", "LOF Anomalies"])
 
 with spc_tab:
@@ -186,11 +197,7 @@ with lof_tab:
         outlier_fraction = st.slider(
             "Outlier proportion", 0.01, 0.10, 0.01, 0.01, format="%.2f"
         )
-        lof = LocalOutlierFactor(
-            n_neighbors=min(20, len(lof_data) - 1),
-            contamination=outlier_fraction,
-        )
-        mask = lof.fit_predict(lof_data[[lof_column]]) == -1
+        mask = detect_lof_anomalies(lof_data[lof_column], outlier_fraction)
         anomalies = lof_data.loc[mask, ["time", lof_column]]
 
         figure = go.Figure()

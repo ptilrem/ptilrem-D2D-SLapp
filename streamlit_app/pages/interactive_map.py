@@ -3,12 +3,10 @@
 import copy
 import json
 from pathlib import Path
-
 import pandas as pd
 import pydeck as pdk
 import requests
 import streamlit as st
-
 from utils.dataLoader import DataLoader
 from utils.regions import VASS_NUMBERS
 
@@ -37,14 +35,14 @@ AREA_COLORS = {
 # -----------------------------------------------------------------------------
 # Data loading
 # -----------------------------------------------------------------------------
-@st.cache_data
+@st.cache_data(show_spinner="Loading geographic boundaries...")
 def load_geojson(path):
     """Read a prepared GeoJSON boundary file."""
     with open(path, encoding="utf-8") as file:
         return json.load(file)
 
 
-@st.cache_data
+@st.cache_data(show_spinner="Preparing historical map weather...")
 def load_weekly_weather():
     """Aggregate cached 2024 ERA5 observations to Norwegian ISO weeks."""
     weekly_frames = []

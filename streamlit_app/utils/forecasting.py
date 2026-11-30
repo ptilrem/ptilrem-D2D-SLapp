@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import streamlit as st
 from river import time_series
 
 
@@ -26,6 +27,7 @@ def monthly_filling(reservoir, area_type, area_number):
     return monthly.loc[monthly.index < current_month].rename("filling")
 
 
+@st.cache_data(show_spinner=False, max_entries=40)
 def forecast_reservoir(
     history, horizon=3, history_months=240,
     p=3, d=0, q=0, m=12, sp=1, sd=0, sq=0,

@@ -16,7 +16,8 @@ except (FileNotFoundError, KeyError):
 
 
 try:
-    rows = load_daily_flows(mongodb_uri)
+    with st.spinner("Loading cross-border electricity transfers..."):
+        rows = load_daily_flows(mongodb_uri)
 except Exception:
     st.error("MongoDB could not be reached. Check database credentials and Atlas network access.")
     st.stop()
