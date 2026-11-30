@@ -1,108 +1,80 @@
-
-"""Project background, data sources, methods, and useful links."""
+"""Explain the dashboard's purpose, data sources, and analysis methods."""
 
 import streamlit as st
 
+
 st.title("About This Project", icon=":material/info:")
-
 st.write(
-    "The Norwegian Electricity Dashboard is part of a project in IND320 (Data to Decision)."
-    "The project is developed across four assignments,"
-    "expanding from simple data visualizations into an interactive dashboard "
-    "combining energy statistics, weather data, and statistical analysis."
+    "The Norwegian Electricity Dashboard was developed for IND320 (Data to Decision). "
+    "Across four assignments, it grew from a reservoir data viewer into an "
+    "interactive application for exploring, analysing and forecasting Norwegian energy data."
 )
 
-st.divider()
-
-# Explain how the dashboard has developed.
-st.subheader("Project Development", icon=":material/history:")
-
+st.subheader("Explore, analyse and predict", icon=":material/dashboard:")
 st.markdown(
-    "**Assignment 1 — Reservoir Statistics**  \n"
-    "Explored Norwegian hydropower reservoir data and built the initial "
-    "Streamlit dashboard using a locally stored dataset.\n\n"
-    "**Assignment 2 — APIs and Databases**  \n"
-    "Integrated the NVE API and added cross-border electricity-transfer "
-    "data using Spark, Cassandra, and MongoDB Atlas.\n\n"
-    "**Assignment 3 — Weather and Time-Series Analysis**  \n"
-    "Added geographic sampling, historical ERA5 weather data, anomaly "
-    "detection, STL decomposition, and spectrogram analysis."
+    "- **Explore:** Select Norwegian EL, VASS or NO areas on the interactive map, "
+    "view reservoir statistics and compare cross-border electricity transfers.\n"
+    "- **Analyse:** Investigate reservoir seasonality with STL and spectrograms, "
+    "detect weather outliers with DCT/SPC and LOF, and explore rolling correlations "
+    "between weather and reservoir filling.\n"
+    "- **Predict:** Forecast monthly reservoir filling using River SNARIMAX, "
+    "with optional weather, exchange-rate and electricity-transfer inputs."
 )
-
-st.divider()
-
-# Describe the data sources and analysis methods.
-st.subheader("Reservoir Statistics", icon=":material/water_drop:")
-
-st.write(
-    "The Norwegian Water Resources and Energy Directorate (NVE) publishes "
-    "weekly reservoir filling statistics. The dashboard retrieves these "
-    "measurements directly from the NVE Magasinstatistikk API."
-)
-
-st.write(
-    "Users can explore reservoir data for electricity areas (EL), "
-    "the nationwide total (NO), and watershed regions (VASS). "
-    "The dashboard provides tables, interactive plots, and two "
-    "additional time-series analyses:"
-)
-
-st.markdown(
-    "- **STL decomposition:** Separates reservoir filling into "
-    "long-term trend, seasonal patterns, and residual variation.\n"
-    "- **Spectrogram:** Shows how the strength of different repeating "
-    "cycles changes over time."
-)
-
-st.subheader("Electricity Transfers", icon=":material/electric_bolt:")
-
-st.write(
-    "Cross-border electricity-transfer measurements are retrieved from "
-    "the ENTSO-E Transparency Platform. The dataset covers nine "
-    "international connections in both directions over two years."
-)
-
-st.write(
-    "Apache Spark and Cassandra are used to process the measurements "
-    "and calculate daily energy totals. The aggregated data is stored "
-    "in MongoDB Atlas and displayed through interactive Streamlit charts."
-)
-
-st.subheader("Weather Analysis", icon=":material/partly_cloudy_day:")
-
-st.write(
-    "Geographic boundaries from NVE Atlas were used to generate "
-    "1,000 random coordinates in each of eight Norwegian regions. "
-    "Historical hourly temperature and precipitation measurements "
-    "are retrieved from Open-Meteo's ERA5 dataset."
-)
-
-st.write(
-    "For 2024, saved weather datasets represent averages across "
-    "100 sampled locations in NO1, NO2, and NO3. Other regions "
-    "use smaller live API samples, depending on availability."
-)
-
-st.markdown(
-    "- **DCT and SPC:** Separate slower precipitation variation "
-    "from short-term fluctuations and highlight statistical outliers.\n"
-    "- **Local Outlier Factor (LOF):** Identifies unusual hourly "
-    "temperature observations based on their neighbouring values."
-)
-
 st.caption(
-    "Weather measurements represent sampled regional averages. "
-    "Live requests may be affected by Open-Meteo API limits."
+    "Geographic selections are shared across relevant pages. "
+    "Each page has its own time controls."
 )
 
 st.divider()
-
-# Links to the original data sources and project repository.
-st.subheader("Useful Links", icon=":material/link:")
-
+st.subheader("Data sources", icon=":material/database:")
 st.markdown(
-    "- [GitHub Repository](https://github.com/ptilrem/ptilrem-D2D-SLapp)\n"
+    "- **NVE Magasinstatistikk:** Weekly reservoir measurements for electricity "
+    "price areas (EL), water areas (VASS) and Norway as a whole (NO), retrieved "
+    "through the NVE API.\n"
+    "- **NVE Atlas:** Geographic boundaries converted from shapefiles to GeoJSON "
+    "for the interactive map and regional weather sampling.\n"
+    "- **Open-Meteo ERA5:** Historical temperature and precipitation at sampled "
+    "regional locations. The app reuses saved observations where available "
+    "and requests other periods through the API.\n"
+    "- **ENTSO-E:** Cross-border electricity-transfer data processed with Spark "
+    "and Cassandra in the notebook and served to the app from MongoDB Atlas.\n"
+    "- **Norges Bank:** EUR/NOK and USD/NOK historical exchange rates, available "
+    "as optional forecasting inputs."
+)
+
+st.subheader("Interpreting the results", icon=":material/analytics:")
+st.write(
+    "Weather results describe averages across sampled locations rather than "
+    "measurements covering every point in a region. Rolling correlations show "
+    "associations, not evidence of causation."
+)
+st.write(
+    "Reservoir forecasts use monthly averages of weekly filling data. "
+    "When optional external inputs are selected, their future values are held "
+    "at the latest observed levels rather than independently forecast. "
+    "The seasonal baseline provides a simple comparison with the previous year."
+)
+
+st.divider()
+st.subheader("Project development", icon=":material/history:")
+st.markdown(
+    "- **Assignment 1 — Dashboard basics:** Local reservoir dataset, tables, plots "
+    "and initial Streamlit navigation.\n"
+    "- **Assignment 2 — Data sources:** NVE and ENTSO-E APIs, Spark, Cassandra, "
+    "MongoDB and interactive energy visualisations.\n"
+    "- **Assignment 3 — Data quality:** ERA5 weather, geographic sampling, "
+    "DCT/SPC, LOF, STL and spectrograms.\n"
+    "- **Assignment 4 — Interactive analysis and forecasting:** GeoJSON map, "
+    "weather correlations, exchange rates, River forecasting and improved "
+    "navigation and interactive charts."
+)
+
+st.subheader("Useful links", icon=":material/link:")
+st.markdown(
+    "- [GitHub repository](https://github.com/ptilrem/ptilrem-D2D-SLapp)\n"
     "- [NVE Magasinstatistikk](https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/)\n"
+    "- [NVE Atlas](https://atlas.nve.no/)\n"
     "- [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/)\n"
-    "- [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)"
+    "- [Open-Meteo historical weather](https://open-meteo.com/en/docs/historical-weather-api)\n"
+    "- [Norges Bank API](https://data.norges-bank.no/)"
 )
