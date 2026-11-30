@@ -32,6 +32,12 @@ AREA_COLORS = {
     "NO5": [90, 175, 190, 140],
 }
 
+WATER_AREA_COLORS = {
+    "East": [70, 130, 200, 140],
+    "West": [65, 170, 130, 140],
+    "North": [230, 160, 65, 140],
+}
+
 # -----------------------------------------------------------------------------
 # Data loading
 # -----------------------------------------------------------------------------
@@ -135,6 +141,9 @@ def show_color_legend(mode, minimum=None, maximum=None):
     if mode == "Electricity price area":
         labels = list(AREA_COLORS)
         colors = list(AREA_COLORS.values())
+    elif mode == "Water area":
+        labels = list(WATER_AREA_COLORS)
+        colors = list(WATER_AREA_COLORS.values())
     elif mode == "Reservoir filling":
         values = [0, 0.25, 0.5, 0.75, 1]
         labels = [f"{value:.0%}" for value in values]
@@ -147,7 +156,7 @@ def show_color_legend(mode, minimum=None, maximum=None):
         labels = [f"{value:.1f} {units}" for value in values]
         colors = [weather_color(value, minimum, maximum, mode) for value in values]
 
-    for column, color, label in zip(st.columns(5), colors, labels):
+    for column, color, label in zip(st.columns(len(labels)), colors, labels):
         red, green, blue, alpha = color
         with column:
             st.markdown(
@@ -223,12 +232,13 @@ except (requests.RequestException, ValueError, KeyError, TypeError) as error:
     st.error(f"Could not load reservoir statistics: {error}")
     st.stop()
 
-# Weather was sampled by price area, not VASS or the national polygon.
-color_options = (
-    ["Reservoir filling"]
-    if is_water or is_country else
-    ["Reservoir filling", "Electricity price area", "Temperature", "Precipitation"]
-)
+# Historical weather on the map is available for electricity price areas only.
+if is_country:
+    color_options = ["Reservoir filling"]
+elif is_water:
+    color_options = ["Reservoir filling", "Water area"]
+else:
+    color_options = ["Reservoir filling", "Electricity price area", "Temperature", "Precipitation"]
 color_mode = st.radio("Colour areas by", color_options, horizontal=True)
 
 # Keep EL, VASS and NO measurements separate before choosing a date.
@@ -344,6 +354,9 @@ for feature in colored_areas["features"]:
     if color_mode == "Electricity price area":
         fill_color = AREA_COLORS[region]
         value_label = region
+    elif color_mode == "Water area":
+        fill_color = WATER_AREA_COLORS[region]
+        value_label = region
     elif color_mode == "Reservoir filling":
         if filling is not None and pd.notna(filling):
             fill_color = filling_color(filling / 100)
@@ -457,6 +470,8 @@ if color_mode == "Reservoir filling":
     st.caption("Orange indicates lower reservoir filling; blue indicates higher filling.")
 elif color_mode == "Electricity price area":
     st.caption("Each colour identifies a different electricity price area.")
+elif color_mode == "Water area":
+    st.caption("Each colour identifies a different water area.")
 elif color_mode == "Temperature":
     st.caption("Blue indicates colder weeks; orange/red indicates warmer weeks.")
 else:
