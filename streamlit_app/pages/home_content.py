@@ -33,6 +33,11 @@ with left:
             label="Reservoir Analysis",
             icon=":material/water_drop:"
         )
+        st.page_link(
+            "pages/reservoir_forecasting.py",
+            label="Reservoir Forecasting",
+            icon=":material/trending_up:"
+        )
 
         st.caption(
             "Select EL, NO, or VASS to explore different area types."

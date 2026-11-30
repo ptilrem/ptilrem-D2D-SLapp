@@ -115,3 +115,36 @@ def weekly_weather(weather):
         format="%G-W%V-%u",
     )
     return weekly
+
+
+def monthly_weather(weather):
+    """Average sampled weather by local hour, then aggregate into calendar months."""
+    hourly = weather[["time", "temperature_2m", "precipitation"]].copy()
+    hourly["time"] = pd.to_datetime(hourly["time"], utc=True).dt.tz_convert("Europe/Oslo")
+    hourly["temperature_2m"] = pd.to_numeric(hourly["temperature_2m"], errors="coerce")
+    hourly["precipitation"] = pd.to_numeric(hourly["precipitation"], errors="coerce")
+    hourly = hourly.groupby("time", as_index=False)[["temperature_2m", "precipitation"]].mean()
+    month = hourly["time"].dt.tz_localize(None).dt.to_period("M").dt.to_timestamp()
+    return hourly.groupby(month).agg(
+        temperature_c=("temperature_2m", "mean"),
+        precipitation_mm=("precipitation", "sum"),
+    )
+
+
+@st.cache_data(ttl=3600)
+def monthly_forecast_weather(region, first_month, last_month):
+    """Fetch the last 24 monthly observations in cacheable one-year API chunks."""
+    first_month = pd.Timestamp(first_month)
+    last_month = pd.Timestamp(last_month)
+    chunks = []
+    month = first_month
+    while month <= last_month:
+        chunk_last = min(month + pd.DateOffset(months=11), last_month)
+        # Fetch an extra local day at both ends to cover UTC/Oslo offsets.
+        start = (month - pd.Timedelta(days=1)).date()
+        end = (chunk_last + pd.offsets.MonthEnd(0) + pd.Timedelta(days=1)).date()
+        hourly, _ = load_weather(region, start, end, 5)
+        aggregated = monthly_weather(hourly)
+        chunks.append(aggregated.loc[month:chunk_last])
+        month = chunk_last + pd.offsets.MonthBegin(1)
+    return pd.concat(chunks).sort_index()

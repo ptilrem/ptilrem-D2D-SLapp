@@ -3,7 +3,7 @@ from calendar import month_abbr
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from pymongo import MongoClient
+from utils.external_data import load_daily_flows
 
 st.title("Electricity Transfers", icon=":material/electric_bolt:")
 
@@ -13,16 +13,6 @@ try:
 except (FileNotFoundError, KeyError):
     st.error("Set MONGODB_URI in Streamlit secrets to enable this page.")
     st.stop()
-
-
-@st.cache_data(ttl=600)
-def load_daily_flows(uri):
-    """Load real ENTSO-E daily electricity transfers from MongoDB."""
-    with MongoClient(uri, serverSelectionTimeoutMS=10000) as client:
-        return list(
-            client["ind320_assignment2"]["entsoe_daily_flows"]
-            .find({}, {"_id": 0})
-        )
 
 
 try:
